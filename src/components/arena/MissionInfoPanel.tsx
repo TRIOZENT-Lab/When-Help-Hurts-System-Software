@@ -1,7 +1,7 @@
 "use client";
 
 import { BookOpenCheck, FileCode2 } from "lucide-react";
-import { CURRENT_MISSION as M } from "@/data/demo-missions";
+import { CURRENT_MISSION as M, DEFAULT_LANGUAGE, getVariant } from "@/data/demo-missions";
 import { MissionProgress } from "@/components/quest/MissionProgress";
 import { useQuest } from "@/hooks/use-quest";
 
@@ -24,7 +24,7 @@ export function MissionInfoPanel() {
       <div>
         <h3 className="eyebrow mb-2">Available files</h3>
         <ul className="space-y-1">
-          {M.files.map((f) => (
+          {getVariant(session?.language ?? DEFAULT_LANGUAGE).files.map((f) => (
             <li key={f.path}>
               <button type="button" onClick={() => openFile(f.path)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-fg-muted hover:bg-ink-700 hover:text-fg">
                 <FileCode2 className="h-3.5 w-3.5 shrink-0" aria-hidden /> <span className="font-mono">{f.path}</span>

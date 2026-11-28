@@ -8,7 +8,7 @@ import { useQuest } from "@/hooks/use-quest";
 
 const SECTIONS = [
   { title: "About the study", body: "Researchers are studying how people interact with AI coding assistants when generating, debugging, and verifying code. You will complete a short coding mission in a simulated developer workspace." },
-  { title: "What you will be asked to do", body: "Read a task, edit starter code, optionally consult an AI assistant, run tests, and submit a solution. You choose how much, or whether, to use the assistant. There is no need to rush." },
+  { title: "What you will be asked to do", body: "Read a task, edit starter code in the language of your choice, optionally consult an AI assistant, run tests, and submit a solution. You choose how much, or whether, to use the assistant. There is no need to rush." },
   { title: "Interaction data that may be recorded", body: "In a full study: your edits, prompts to the assistant and its replies, test runs and results, time spent (pausable), and submission. In this prototype nothing is recorded; events stay in your browser tab." },
   { title: "Estimated duration", body: "About 20–30 minutes (placeholder, configurable). You can pause the timer at any time." },
   { title: "Privacy and data use", body: "You are shown under a pseudonym. Real names and contact details are not part of the activity. Data would be used for research analysis and reported in aggregate. When the live AI assistant is enabled, your prompt and the current code are sent to a third-party model provider (OpenRouter and the free model it selects) to generate a reply." },

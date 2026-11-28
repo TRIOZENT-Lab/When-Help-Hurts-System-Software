@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AchievementBadge } from "@/components/achievements/AchievementBadge";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { EmptyState, LoadingState, ProgressBar } from "@/components/shared/primitives";
-import { CURRENT_MISSION } from "@/data/demo-missions";
+import { CURRENT_MISSION, LANGUAGES } from "@/data/demo-missions";
 import { useQuest } from "@/hooks/use-quest";
 import { formatDuration } from "@/utils/format";
 import { computeAchievements, computeResults, computeXp } from "@/utils/progress";
@@ -20,6 +20,7 @@ export default function ResultsPage() {
   const badges = computeAchievements(session);
   const earned = badges.filter((b) => b.earned);
   const allPassed = r.passed === r.total;
+  const langLabel = LANGUAGES.find((l) => l.id === session.submission!.language)?.label;
   const stats = [
     { icon: FlaskConical, label: "Test runs", value: r.testRuns },
     { icon: MessagesSquare, label: "AI interactions", value: r.aiInteractions },
@@ -31,7 +32,7 @@ export default function ResultsPage() {
       <div className="mx-auto max-w-4xl space-y-6 animate-rise">
         <header>
           <p className="eyebrow">Mission results</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">Mission 01 submitted</h1>
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight">Mission 01 submitted{langLabel ? ` · ${langLabel}` : ""}</h1>
           <p className="mt-2 text-sm text-fg-muted">Thank you for contributing. This summary describes what happened in this one session. It is not an assessment of your ability as a developer.</p>
         </header>
 
@@ -49,7 +50,7 @@ export default function ResultsPage() {
             <div className="flex items-start gap-2 text-sm">
               <ShieldCheck className={`mt-0.5 h-5 w-5 shrink-0 ${r.verifiedOnFinalCode ? "text-ok" : "text-warn"}`} aria-hidden />
               <div>
-                <p className="font-medium">Verification: {r.verifiedOnFinalCode ? "final code was tested" : r.testRuns ? "code changed after the last test run" : "tests were not run"}</p>
+                <p className="font-medium">Verification: {r.verifiedOnFinalCode ? "final code was tested" : r.testRuns ? "submitted code was not covered by the last test run" : "tests were not run"}</p>
                 <p className="mt-1 text-xs text-fg-muted">Status of the submitted code: {r.verifiedOnFinalCode ? "matches your most recent test run." : "not covered by a test run."}</p>
               </div>
             </div>

@@ -1,10 +1,11 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { CURRENT_MISSION } from "@/data/demo-missions";
+import { CURRENT_MISSION, sourceFile } from "@/data/demo-missions";
 import { DEMO_PARTICIPANT } from "@/data/demo-participant";
 import { aiChatService, codeExecutionService, eventRecorder, participantService, studySessionService } from "@/services";
 import type { InteractionEvent, InteractionEventType } from "@/types/interaction";
+import type { LanguageId } from "@/types/mission";
 import type { Participant } from "@/types/participant";
 import type { StudySession } from "@/types/session";
 
@@ -27,6 +28,7 @@ interface QuestContextValue {
   setPublicLeaderboard: (v: boolean) => void;
   startSession: () => Promise<void>;
   openFile: (path: string) => void;
+  setLanguage: (language: LanguageId) => void;
   editCode: (path: string, content: string) => void;
   markBriefRead: () => void;
   sendPrompt: (text: string) => Promise<void>;
@@ -58,7 +60,8 @@ export function QuestProvider({ children }: { children: ReactNode }) {
       if (raw) {
         const p = JSON.parse(raw) as Persisted;
         setParticipant(p.participant);
-        setSession(p.session);
+        // Sessions saved before multi-language support have no language; start fresh.
+        setSession(p.session?.language ? p.session : null);
       }
     } catch {
       /* ignore corrupt state */
@@ -115,6 +118,12 @@ export function QuestProvider({ children }: { children: ReactNode }) {
         mutate((s) =>
           logEvent({ ...s, activeFile: path, openedFiles: s.openedFiles.includes(path) ? s.openedFiles : [...s.openedFiles, path] }, "file_opened", path),
         ),
+      setLanguage: (language) =>
+        mutate((s) =>
+          s.status === "submitted" || s.language === language
+            ? s
+            : logEvent({ ...s, language, activeFile: sourceFile(language).path }, "language_changed", language),
+        ),
       editCode: (path, content) => mutate((s) => ({ ...s, files: { ...s.files, [path]: content } })),
       markBriefRead: () => mutate((s) => (s.briefRead ? s : logEvent({ ...s, briefRead: true }, "brief_read"))),
       sendPrompt: async (text) => {
@@ -123,7 +132,7 @@ export function QuestProvider({ children }: { children: ReactNode }) {
         const mine = { id: uid(), role: "participant" as const, content: text.trim(), timestamp: new Date().toISOString() };
         mutate((s) => logEvent({ ...s, messages: [...s.messages, mine] }, "ai_prompt_sent"));
         setAiLoading(true);
-        const reply = await aiChatService.send({ history: s0.messages, prompt: text.trim(), files: s0.files });
+        const reply = await aiChatService.send({ history: s0.messages, prompt: text.trim(), files: s0.files, language: s0.language });
         mutate((s) => logEvent({ ...s, messages: [...s.messages, reply] }, "ai_response_received", reply.source));
         setAiLoading(false);
       },
@@ -133,7 +142,7 @@ export function QuestProvider({ children }: { children: ReactNode }) {
         setTestsRunning(true);
         setError(null);
         try {
-          const run = await codeExecutionService.runTests(s0.missionId, ref.current.session?.files ?? s0.files);
+          const run = await codeExecutionService.runTests(s0.missionId, ref.current.session?.files ?? s0.files, ref.current.session?.language ?? s0.language);
           mutate((s) => logEvent({ ...s, testRuns: [...s.testRuns, run] }, "tests_run"));
         } catch {
           setError("The simulated test runner failed to start. Please try again.");

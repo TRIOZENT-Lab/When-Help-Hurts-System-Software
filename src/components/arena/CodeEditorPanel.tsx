@@ -1,10 +1,14 @@
 "use client";
 
+import { cpp } from "@codemirror/lang-cpp";
+import { java } from "@codemirror/lang-java";
 import { javascript } from "@codemirror/lang-javascript";
+import { python } from "@codemirror/lang-python";
 import { tags as t } from "@lezer/highlight";
 import { createTheme } from "@uiw/codemirror-themes";
 import CodeMirror from "@uiw/react-codemirror";
 import { Lock } from "lucide-react";
+import { LANGUAGES } from "@/data/demo-missions";
 import type { MissionFile } from "@/types/mission";
 
 const theme = createTheme({
@@ -32,6 +36,16 @@ const theme = createTheme({
   ],
 });
 
+function extensionsFor(lang: MissionFile["language"]) {
+  switch (lang) {
+    case "javascript": return [javascript()];
+    case "python": return [python()];
+    case "java": return [java()];
+    case "cpp": return [cpp()];
+    default: return [];
+  }
+}
+
 interface Props {
   file: MissionFile;
   value: string;
@@ -46,7 +60,7 @@ export default function CodeEditorPanel({ file, value, onChange, disabled }: Pro
       <div className="flex items-center justify-between border-b border-line px-4 py-2 text-xs text-fg-muted">
         <span className="font-mono text-fg">{file.path}</span>
         <span className="flex items-center gap-3">
-          <span className="chip">{file.language === "javascript" ? "JavaScript" : "Markdown"}</span>
+          <span className="chip">{LANGUAGES.find((l) => l.id === file.language)?.label ?? "Markdown"}</span>
           {readOnly && <span className="chip"><Lock className="h-3 w-3" aria-hidden /> {file.readOnly ? "Read-only" : "Locked"}</span>}
         </span>
       </div>
@@ -55,7 +69,7 @@ export default function CodeEditorPanel({ file, value, onChange, disabled }: Pro
           value={value}
           height="100%"
           theme={theme}
-          extensions={file.language === "javascript" ? [javascript()] : []}
+          extensions={extensionsFor(file.language)}
           readOnly={readOnly}
           editable={!readOnly}
           onChange={onChange}

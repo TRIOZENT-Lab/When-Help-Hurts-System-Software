@@ -1,7 +1,7 @@
 import type { Achievement, AchievementStatus } from "@/types/achievement";
 import type { ChatMessage, InteractionEvent } from "@/types/interaction";
 import type { CategoryBoard, LeaderboardScope } from "@/types/leaderboard";
-import type { Mission } from "@/types/mission";
+import type { LanguageId, Mission } from "@/types/mission";
 import type { Participant } from "@/types/participant";
 import type { ResearchSummary } from "@/types/research";
 import type { StudySession } from "@/types/session";
@@ -27,6 +27,7 @@ export interface AIChatRequest {
   history: ChatMessage[];
   prompt: string;
   files: Record<string, string>;
+  language: LanguageId;
 }
 
 export interface AIChatService {
@@ -37,7 +38,7 @@ export interface AIChatService {
 
 export interface CodeExecutionService {
   /** Prototype: pattern-based simulation, no code is executed. */
-  runTests(missionId: string, files: Record<string, string>): Promise<TestRun>;
+  runTests(missionId: string, files: Record<string, string>, language: LanguageId): Promise<TestRun>;
 }
 
 export interface AchievementService {

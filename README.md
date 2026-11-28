@@ -35,7 +35,7 @@ Note: free models may be rate-limited or log prompts at the provider. The consen
 
 ## Try the mission
 
-Open `src/dateUtils.js`. Run tests (5/8 pass). Fix `isLeapYear` with the 100/400 rules and add a `RangeError` for months outside 1–12, then re-run (8/8) and submit.
+Mission 01 is available in **JavaScript, Python, Java and C++** (same bug, same 8 tests). Pick a language in the arena, then run the tests (5/8 pass). Fix the leap-year rule (100/400) and add the language's idiomatic error for months outside 1-12 (`RangeError`, `ValueError`, `IllegalArgumentException`, `std::invalid_argument`). Re-run (8/8) and submit. Each language keeps its own code; the submission uses the language selected at submit time.
 
 ## Scripts
 

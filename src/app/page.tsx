@@ -12,7 +12,7 @@ const FEATURES = [
 const STEPS = [
   { n: "01", title: "Read and decide", body: "Review the study information and choose whether to take part." },
   { n: "02", title: "Accept a mission", body: "Open Mission 01 and read the brief and objectives." },
-  { n: "03", title: "Work in the arena", body: "Edit code, ask the assistant if helpful, and run tests." },
+  { n: "03", title: "Work in the arena", body: "Pick JavaScript, Python, Java or C++, edit code, ask the assistant if helpful, and run tests." },
   { n: "04", title: "Verify and submit", body: "Check your work and submit when you are satisfied." },
   { n: "05", title: "Review your summary", body: "See your results, badges, and optional leaderboard standing." },
 ];
@@ -29,7 +29,7 @@ export default function LandingPage() {
           </h1>
           <p className="mt-4 text-lg text-fg-muted">Your mission. Your code. Your contribution to AI research.</p>
           <p className="mx-auto mt-5 max-w-2xl text-[15px] leading-relaxed text-fg-muted">
-            Take on a short coding mission in a realistic developer workspace. You decide how much to use the AI assistant and how to check its suggestions. Your participation helps researchers understand how people work with AI coding tools.
+            Take on a short coding mission in a realistic developer workspace, in the language you prefer. You decide how much to use the AI assistant and how to check its suggestions. Your participation helps researchers understand how people work with AI coding tools.
           </p>
           <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link href="/onboarding" className="btn-primary px-6 py-3 text-base">Start Your Quest <ArrowRight className="h-4 w-4" aria-hidden /></Link>

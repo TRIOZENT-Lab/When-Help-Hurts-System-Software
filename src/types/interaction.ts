@@ -15,6 +15,7 @@ export type InteractionEventType =
   | "session_started"
   | "brief_read"
   | "file_opened"
+  | "language_changed"
   | "code_edited"
   | "ai_prompt_sent"
   | "ai_response_received"

@@ -21,7 +21,7 @@ export const aiChatService: AIChatService = {
       return { live: false };
     }
   },
-  async send({ history, prompt, files }): Promise<ChatMessage> {
+  async send({ history, prompt, files, language }): Promise<ChatMessage> {
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
@@ -29,6 +29,7 @@ export const aiChatService: AIChatService = {
         body: JSON.stringify({
           messages: [...history, { role: "participant", content: prompt }].slice(-8).map((m) => ({ role: m.role, content: m.content })),
           files,
+          language,
         }),
       });
       const data = (await res.json()) as { content?: string; model?: string; error?: string };
@@ -36,9 +37,9 @@ export const aiChatService: AIChatService = {
         return { id: id(), role: "assistant", content: data.content, timestamp: stamp(), source: "live", model: data.model };
       }
       const reason = data.error === "no_key" ? "No OpenRouter key configured" : "Free models are busy or unavailable";
-      return { id: id(), role: "assistant", content: await demoAIChatService.reply(prompt), timestamp: stamp(), source: "demo", notice: `${reason}. Showing a deterministic offline demo reply.` };
+      return { id: id(), role: "assistant", content: await demoAIChatService.reply(prompt, language), timestamp: stamp(), source: "demo", notice: `${reason}. Showing a deterministic offline demo reply.` };
     } catch {
-      return { id: id(), role: "assistant", content: await demoAIChatService.reply(prompt), timestamp: stamp(), source: "demo", notice: "Network error. Showing a deterministic offline demo reply." };
+      return { id: id(), role: "assistant", content: await demoAIChatService.reply(prompt, language), timestamp: stamp(), source: "demo", notice: "Network error. Showing a deterministic offline demo reply." };
     }
   },
 };

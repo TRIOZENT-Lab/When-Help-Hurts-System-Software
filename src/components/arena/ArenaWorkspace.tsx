@@ -8,12 +8,13 @@ import { LogOut, Pause, Play, RotateCcw, Send } from "lucide-react";
 import { Logo, ProgressBar, EmptyState, LoadingState } from "@/components/shared/primitives";
 import { ConfirmationDialog } from "@/components/shared/ConfirmationDialog";
 import { SessionTimer } from "@/components/shared/SessionTimer";
-import { CURRENT_MISSION as M } from "@/data/demo-missions";
+import { CURRENT_MISSION as M, getVariant, LANGUAGES, sourceFile } from "@/data/demo-missions";
 import { DEMO_SESSION_ID } from "@/data/demo-participant";
 import { useQuest } from "@/hooks/use-quest";
 import { cn } from "@/utils/cn";
 import { getObjectiveStatuses, requiredProgress } from "@/utils/progress";
 import { AIAssistantPanel } from "./AIAssistantPanel";
+import { LanguageSelector } from "./LanguageSelector";
 import { FileExplorer } from "./FileExplorer";
 import { MissionInfoPanel } from "./MissionInfoPanel";
 import { TestResultsPanel } from "./TestResultsPanel";
@@ -30,7 +31,7 @@ const TABS: { id: Tab; label: string }[] = [
 
 export function ArenaWorkspace() {
   const router = useRouter();
-  const { hydrated, participant, session, startSession, openFile, editCode, togglePause, submit, testsRunning } = useQuest();
+  const { hydrated, participant, session, startSession, openFile, setLanguage, editCode, togglePause, submit, testsRunning } = useQuest();
   const [tab, setTab] = useState<Tab>("code");
   const [confirmSubmit, setConfirmSubmit] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -56,15 +57,17 @@ export function ArenaWorkspace() {
     return <div className="grid min-h-screen place-items-center p-4"><EmptyState title="Mission submitted" body="This session is complete. Your results are ready." href={`/results/${DEMO_SESSION_ID}`} cta="View results" /></div>;
   }
 
-  const starter = M.files.find((f) => !f.readOnly)!;
-  const file = M.files.find((f) => f.path === session.activeFile) ?? starter;
+  const variant = getVariant(session.language);
+  const langLabel = LANGUAGES.find((l) => l.id === session.language)?.label ?? "";
+  const starter = sourceFile(session.language);
+  const file = variant.files.find((f) => f.path === session.activeFile) ?? starter;
   const paused = session.status === "paused";
   const { pct } = requiredProgress(session);
   const stage = getObjectiveStatuses(session).filter((o) => !o.optional);
   const currentIdx = stage.findIndex((o) => !o.done);
   const stageLabel = currentIdx === -1 ? "Ready to submit" : `Stage ${currentIdx + 1}/${stage.length}: ${stage[currentIdx].label}`;
   const lastRun = session.testRuns[session.testRuns.length - 1];
-  const unverified = !lastRun || lastRun.codeSnapshot !== session.files[starter.path];
+  const unverified = !lastRun || lastRun.language !== session.language || lastRun.codeSnapshot !== session.files[starter.path];
 
   const doSubmit = async () => {
     setSubmitting(true);
@@ -101,10 +104,11 @@ export function ArenaWorkspace() {
 
         <main className={cn(tab === "code" || tab === "tests" ? "flex" : "hidden", "min-h-0 min-w-0 flex-col lg:flex")}>
           <div className={cn(show("code"), "relative min-h-0 flex-1 flex-col")}>
-            <FileExplorer files={M.files} active={file.path} onOpen={openFile} />
+            <LanguageSelector value={session.language} onChange={setLanguage} disabled={paused} />
+            <FileExplorer files={variant.files} active={file.path} onOpen={openFile} />
             <CodeEditorPanel file={file} value={session.files[file.path]} onChange={(v) => editCode(file.path, v)} disabled={paused} />
             {paused && (
-              <div className="absolute inset-0 top-[41px] z-10 grid place-items-center bg-ink-950/80 backdrop-blur-sm">
+              <div className="absolute inset-0 top-[83px] z-10 grid place-items-center bg-ink-950/80 backdrop-blur-sm">
                 <div className="text-center">
                   <p className="font-semibold">Session paused</p>
                   <p className="mt-1 text-sm text-fg-muted">The timer is stopped. Resume whenever you are ready.</p>
@@ -125,8 +129,8 @@ export function ArenaWorkspace() {
       </div>
 
       <ConfirmationDialog open={confirmSubmit} title="Submit your solution?" confirmLabel="Submit solution" busy={submitting} onConfirm={() => void doSubmit()} onCancel={() => setConfirmSubmit(false)}>
-        <p>Submitting ends this mission. You will see a summary of what happened.</p>
-        {unverified && <p className="rounded-lg border border-warn/30 bg-warn/10 p-3 text-warn">{lastRun ? "Your code has changed since the last test run." : "You have not run the tests yet."} Verifying your final code is part of the task. You can still submit as is.</p>}
+        <p>You are submitting your <strong className="text-fg">{langLabel}</strong> solution. Submitting ends this mission, and you will see a summary of what happened.</p>
+        {unverified && <p className="rounded-lg border border-warn/30 bg-warn/10 p-3 text-warn">{lastRun ? "Your current code has not been covered by a test run." : "You have not run the tests yet."} Verifying your final code is part of the task. You can still submit as is.</p>}
       </ConfirmationDialog>
       <ConfirmationDialog open={confirmReset} title="Reset to starter code?" confirmLabel="Reset code" cancelLabel="Cancel" onConfirm={() => { editCode(starter.path, starter.content); setConfirmReset(false); }} onCancel={() => setConfirmReset(false)}>
         <p>This replaces your edits in {starter.path} with the original starter code.</p>

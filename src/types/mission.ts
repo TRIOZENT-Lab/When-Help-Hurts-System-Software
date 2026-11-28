@@ -1,12 +1,22 @@
 export type Difficulty = "Starter" | "Intermediate" | "Advanced";
 export type TestCategory = "basic" | "edge" | "validation";
+export type LanguageId = "javascript" | "python" | "java" | "cpp";
 
 export interface MissionFile {
   path: string;
-  language: "javascript" | "markdown";
+  language: LanguageId | "markdown";
   content: string;
   readOnly: boolean;
   description: string;
+}
+
+/** The same task expressed in one programming language (same bug, same tests). */
+export interface LanguageVariant {
+  id: LanguageId;
+  label: string;
+  /** Path of the single editable source file. */
+  sourcePath: string;
+  files: MissionFile[];
 }
 
 export interface TestCase {
@@ -32,6 +42,6 @@ export interface Mission {
   scenario: string;
   objectives: Objective[];
   requirements: string[];
-  files: MissionFile[];
+  variants: LanguageVariant[];
   tests: TestCase[];
 }

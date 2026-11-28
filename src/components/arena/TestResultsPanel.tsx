@@ -2,7 +2,7 @@
 
 import { Check, ChevronDown, ChevronUp, Play, X } from "lucide-react";
 import { useState } from "react";
-import { CURRENT_MISSION } from "@/data/demo-missions";
+import { CURRENT_MISSION, LANGUAGES, sourceFile } from "@/data/demo-missions";
 import { useQuest } from "@/hooks/use-quest";
 import { cn } from "@/utils/cn";
 import { ExecutionStatus, type ExecState } from "./ExecutionStatus";
@@ -15,7 +15,9 @@ export function TestResultsPanel() {
   const total = CURRENT_MISSION.tests.length;
   const state: ExecState = testsRunning ? "running" : !run ? "idle" : passed === total ? "passed" : "failed";
   const locked = !session || session.status !== "active";
-  const stale = !!run && session && run.codeSnapshot !== session.files[CURRENT_MISSION.files[0].path];
+  const runLang = LANGUAGES.find((l) => l.id === run?.language)?.label;
+  const otherLang = !!run && !!session && run.language !== session.language;
+  const stale = !!run && !!session && !otherLang && run.codeSnapshot !== session.files[sourceFile(session.language).path];
 
   return (
     <section aria-label="Test and execution console" className={cn("flex flex-col border-t border-line bg-ink-900/80", open ? "h-64" : "h-12")}>
@@ -25,7 +27,7 @@ export function TestResultsPanel() {
         </button>
         <h2 className="text-sm font-semibold">Tests</h2>
         <ExecutionStatus state={state} />
-        {run && <span className="hidden text-xs text-fg-muted sm:inline tabular-nums">{passed}/{total} passed · {run.durationMs} ms (simulated)</span>}
+        {run && <span className="hidden text-xs text-fg-muted sm:inline tabular-nums">{runLang} · {passed}/{total} passed · {run.durationMs} ms (simulated)</span>}
         <button type="button" onClick={() => { setOpen(true); void runTests(); }} disabled={locked || testsRunning} className="btn-ghost ml-auto !py-1.5">
           <Play className="h-3.5 w-3.5" aria-hidden /> Run Tests
         </button>
@@ -52,14 +54,15 @@ export function TestResultsPanel() {
             )}
           </div>
           <div className="min-h-0 overflow-y-auto rounded-xl border border-line bg-ink-950 p-3 font-mono text-xs leading-relaxed text-fg-muted">
-            <p className="text-fg-faint">$ simulated-runner dateUtils.test.js</p>
+            <p className="text-fg-faint">$ simulated-runner {run ? `(${runLang})` : ""}</p>
             {error && <p className="text-bad">{error}</p>}
             {run ? (
               <>
                 <p>{passed} passed, {total - passed} failed, {total} total</p>
                 {run.note && <p className="text-warn">{run.note}</p>}
+                {otherLang && <p className="text-warn">This run used {runLang}. Run the tests again for your current language.</p>}
                 {stale && <p className="text-warn">Code changed since this run. Re-run to verify your latest edit.</p>}
-                <p className="mt-2 text-fg-faint">Run #{session!.testRuns.length} · demonstration checker, not real execution</p>
+                <p className="mt-2 text-fg-faint">Run #{session!.testRuns.length} · {runLang} · demonstration checker, not real execution or compilation</p>
               </>
             ) : <p>Waiting for first run…</p>}
           </div>

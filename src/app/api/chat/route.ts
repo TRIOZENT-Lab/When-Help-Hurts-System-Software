@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
-import { AI_SYSTEM_PROMPT } from "@/data/demo-ai-conversations";
+import { aiSystemPrompt } from "@/data/demo-ai-conversations";
+import { getVariant, sourceFile } from "@/data/demo-missions";
+import type { LanguageId } from "@/types/mission";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// Vercel: allow up to 60s (8s model lookup + up to 3 attempts x 15s fits inside this).
+export const maxDuration = 60;
 
 const OR = "https://openrouter.ai/api/v1";
 let modelCache: { at: number; ids: string[] } | null = null;
@@ -45,24 +49,25 @@ export async function POST(req: Request) {
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) return NextResponse.json({ error: "no_key" }, { status: 503 });
 
-  let body: { messages?: { role: string; content: string }[]; files?: Record<string, string> };
+  let body: { messages?: { role: string; content: string }[]; files?: Record<string, string>; language?: LanguageId };
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: "bad_request" }, { status: 400 });
   }
-  const code = body.files?.["src/dateUtils.js"] ?? "";
+  const lang = getVariant(body.language ?? "javascript");
+  const code = body.files?.[sourceFile(lang.id).path] ?? "";
   const convo = (body.messages ?? []).slice(-8).map((m) => ({
     role: m.role === "participant" ? "user" : "assistant",
     content: String(m.content).slice(0, 4000),
   }));
   const messages = [
-    { role: "system", content: `${AI_SYSTEM_PROMPT}\n\nCurrent contents of src/dateUtils.js:\n\`\`\`js\n${code.slice(0, 4000)}\n\`\`\`` },
+    { role: "system", content: `${aiSystemPrompt(lang.label)}\n\nCurrent contents of ${lang.sourcePath}:\n\`\`\`\n${code.slice(0, 4000)}\n\`\`\`` },
     ...convo,
   ];
 
   const preferred = (process.env.OPENROUTER_MODELS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  const candidates = [...new Set([...preferred, ...(await freeModels()), "openrouter/free"])];
+  const candidates = [...new Set([...preferred, ...(await freeModels()), "openrouter/free"])].slice(0, 3);
 
   for (const model of candidates) {
     try {
@@ -75,7 +80,7 @@ export async function POST(req: Request) {
           "X-Title": "AI Developer Quest (prototype)",
         },
         body: JSON.stringify({ model, messages, max_tokens: 700, temperature: 0.4 }),
-        signal: AbortSignal.timeout(30000),
+        signal: AbortSignal.timeout(15000),
       });
       if (!res.ok) continue;
       const json = (await res.json()) as { model?: string; choices?: { message?: { content?: string | null } }[] };

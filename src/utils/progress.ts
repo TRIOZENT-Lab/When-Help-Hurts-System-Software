@@ -1,5 +1,5 @@
 import { ACHIEVEMENTS } from "@/data/demo-achievements";
-import { CURRENT_MISSION } from "@/data/demo-missions";
+import { CURRENT_MISSION, LANGUAGES, sourceFile } from "@/data/demo-missions";
 import type { AchievementStatus } from "@/types/achievement";
 import type { StudySession } from "@/types/session";
 
@@ -11,8 +11,7 @@ export interface ObjectiveStatus {
 }
 
 export function getObjectiveStatuses(s: StudySession | null): ObjectiveStatus[] {
-  const starter = CURRENT_MISSION.files.find((f) => !f.readOnly)!;
-  const edited = !!s && s.files[starter.path] !== starter.content;
+  const edited = !!s && LANGUAGES.some((l) => { const f = sourceFile(l.id); return s.files[f.path] !== f.content; });
   const done: Record<string, boolean> = {
     understand: !!s?.briefRead,
     examine: !!s && s.openedFiles.length >= 2,
@@ -36,12 +35,13 @@ export function failedCount(run: { results: { status: string }[] }): number {
 
 export function computeAchievements(s: StudySession | null): AchievementStatus[] {
   const runs = s?.testRuns ?? [];
-  const starter = CURRENT_MISSION.files.find((f) => !f.readOnly)!;
   const submitted = !!s?.submission;
-  const editedBeforeRun = runs.some((r) => r.codeSnapshot !== starter.content);
+  const editedBeforeRun = runs.some((r) => r.codeSnapshot !== sourceFile(r.language).content);
   let repaired = false;
   for (let i = 1; i < runs.length; i++) {
-    if (failedCount(runs[i]) < Math.min(...runs.slice(0, i).map(failedCount))) repaired = true;
+    // Compare only against earlier runs in the same language.
+    const prior = runs.slice(0, i).filter((p) => p.language === runs[i].language);
+    if (prior.length && failedCount(runs[i]) < Math.min(...prior.map(failedCount))) repaired = true;
   }
   const required = getObjectiveStatuses(s).filter((o) => !o.optional);
   const earned: Record<string, boolean> = {
@@ -82,7 +82,8 @@ export function computeResults(s: StudySession): ResultsSummary {
   const last = s.testRuns[s.testRuns.length - 1];
   const total = CURRENT_MISSION.tests.length;
   const passed = last ? last.results.filter((r) => r.status === "passed").length : 0;
-  const code = s.submission?.codeSnapshot ?? s.files[CURRENT_MISSION.files[0].path];
+  const lang = s.submission?.language ?? s.language;
+  const code = s.submission?.codeSnapshot ?? s.files[sourceFile(lang).path];
   return {
     passed,
     total,
@@ -90,6 +91,6 @@ export function computeResults(s: StudySession): ResultsSummary {
     aiInteractions: s.messages.filter((m) => m.role === "participant").length,
     submissions: s.submission ? 1 : 0,
     elapsedSec: s.submission?.elapsedSec ?? s.elapsedSec,
-    verifiedOnFinalCode: !!last && last.codeSnapshot === code,
+    verifiedOnFinalCode: !!last && last.language === lang && last.codeSnapshot === code,
   };
 }

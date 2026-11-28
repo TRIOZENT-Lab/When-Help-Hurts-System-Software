@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowRight, Clock, Target } from "lucide-react";
+import { ArrowRight, Clock, Code2, Target } from "lucide-react";
 import Link from "next/link";
-import { CURRENT_MISSION as M } from "@/data/demo-missions";
+import { CURRENT_MISSION as M, LANGUAGES } from "@/data/demo-missions";
 import { DEMO_SESSION_ID } from "@/data/demo-participant";
 import { useQuest } from "@/hooks/use-quest";
 import { MissionProgress } from "./MissionProgress";
@@ -19,6 +19,7 @@ export function MissionCard() {
           <span className="chip border-brand/30 bg-brand/10 text-brand">{M.codename}</span>
           <span className="chip">Difficulty: {M.difficulty}</span>
           <span className="chip"><Clock className="h-3 w-3" aria-hidden /> ~{M.estimatedMinutes} min</span>
+          <span className="chip"><Code2 className="h-3 w-3" aria-hidden /> {LANGUAGES.map((l) => l.label).join(" · ")}</span>
         </div>
         <h2 className="mt-4 text-2xl font-semibold tracking-tight">{M.title}</h2>
         <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-fg-muted">{M.scenario}</p>

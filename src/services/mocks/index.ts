@@ -1,17 +1,17 @@
 import { ACHIEVEMENTS } from "@/data/demo-achievements";
-import { AI_SYSTEM_PROMPT as _unused, DEMO_FALLBACK_REPLY, DEMO_REPLIES } from "@/data/demo-ai-conversations";
+import { getDemoReply } from "@/data/demo-ai-conversations";
 import { CATEGORIES, LEADERBOARD_SCOPE, SPEED_MIN_CORRECTNESS, SYNTHETIC_NAMES } from "@/data/demo-leaderboard";
-import { CURRENT_MISSION, MISSIONS } from "@/data/demo-missions";
+import { allMissionFiles, CURRENT_MISSION, DEFAULT_LANGUAGE, MISSIONS, sourceFile } from "@/data/demo-missions";
 import { DEMO_PARTICIPANT, DEMO_SESSION_ID } from "@/data/demo-participant";
 import { DEMO_RESEARCH } from "@/data/demo-research";
-import { simulateTests } from "@/data/demo-test-results";
+import { analyzeSource, simulateTests } from "@/data/demo-test-results";
 import type { AchievementService, AIChatService, CodeExecutionService, EventRecorder, LeaderboardService, MissionService, ParticipantService, ResearchAnalyticsService, StudySessionService } from "@/services/interfaces";
 import type { CategoryBoard, LeaderboardEntry } from "@/types/leaderboard";
 import type { StudySession } from "@/types/session";
+import type { LanguageId } from "@/types/mission";
 import { computeAchievements, failedCount } from "@/utils/progress";
 import { makePseudonym, seeded } from "@/utils/format";
 
-void _unused;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const uid = (p: string) => `${p}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -36,12 +36,13 @@ export const missionService: MissionService = {
 export const studySessionService: StudySessionService = {
   async createSession(missionId) {
     const mission = MISSIONS.find((m) => m.id === missionId) ?? CURRENT_MISSION;
-    const files = Object.fromEntries(mission.files.map((f) => [f.path, f.content]));
-    const first = mission.files.find((f) => !f.readOnly)!.path;
+    const files = Object.fromEntries(allMissionFiles().map((f) => [f.path, f.content]));
+    const first = sourceFile(DEFAULT_LANGUAGE).path;
     return {
       id: DEMO_SESSION_ID,
       missionId: mission.id,
       status: "active",
+      language: DEFAULT_LANGUAGE,
       elapsedSec: 0,
       files,
       activeFile: first,
@@ -58,31 +59,33 @@ export const studySessionService: StudySessionService = {
     return {
       id: uid("sub"),
       submittedAt: new Date().toISOString(),
-      codeSnapshot: session.files[CURRENT_MISSION.files[0].path],
+      codeSnapshot: session.files[sourceFile(session.language).path],
+      language: session.language,
       elapsedSec: session.elapsedSec,
     };
   },
 };
 
 export const demoAIChatService = {
-  async reply(prompt: string) {
+  async reply(prompt: string, language: LanguageId) {
     await wait(900);
-    const hit = DEMO_REPLIES.find((r) => r.match.test(prompt));
-    return hit ? hit.reply : DEMO_FALLBACK_REPLY;
+    return getDemoReply(prompt, language);
   },
 };
 
 export const codeExecutionService: CodeExecutionService = {
-  async runTests(_missionId, files) {
+  async runTests(_missionId, files, language) {
     const t0 = Date.now();
     await wait(1400);
-    const { results, note } = simulateTests(files[CURRENT_MISSION.files[0].path] ?? "");
+    const source = files[sourceFile(language).path] ?? "";
+    const { results, note } = simulateTests(language, source);
     return {
       id: uid("run"),
       at: new Date().toISOString(),
       durationMs: 38 + ((Date.now() - t0) % 17),
       results,
-      codeSnapshot: files[CURRENT_MISSION.files[0].path] ?? "",
+      codeSnapshot: source,
+      language,
       simulated: true,
       note,
     };
@@ -112,7 +115,8 @@ function selfScores(s: StudySession | null) {
   const code = s.submission.codeSnapshot;
   const verifiedFinal = !!last && last.codeSnapshot === code;
   const verification = Math.min(100, s.testRuns.length * 15 + (verifiedFinal ? 40 : 0) + (s.testRuns.length > 1 ? 15 : 0));
-  const quality = Math.min(100, 50 + (/throw\s+(new\s+)?RangeError/.test(code) ? 20 : 0) + (/\/\//.test(code) ? 10 : 0) + (/%\s*400/.test(code) ? 20 : 0));
+  const info = analyzeSource(s.submission.language, code);
+  const quality = Math.min(100, 50 + (info.validates ? 20 : 0) + (/\/\/|#|\/\*/.test(code) ? 10 : 0) + (info.hasQuad ? 20 : 0));
   return {
     accuracy: pct,
     reliability: Math.max(0, 100 - regressions * 12),
