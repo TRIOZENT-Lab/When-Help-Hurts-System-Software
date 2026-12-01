@@ -1,5 +1,7 @@
 # AI Developer Quest
-
+---
+System App: https://soft-s.vercel.app/ 
+---
 > Your mission. Your code. Your contribution to AI research.
 
 A frontend research-platform prototype: landing → consent → quest dashboard → coding arena → results → achievements / leaderboard, plus a researcher dashboard. Next.js 14 (App Router), TypeScript, Tailwind CSS, Lucide icons, CodeMirror 6.
