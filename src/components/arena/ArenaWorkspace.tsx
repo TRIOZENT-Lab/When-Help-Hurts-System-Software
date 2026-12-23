@@ -71,8 +71,9 @@ export function ArenaWorkspace() {
 
   const doSubmit = async () => {
     setSubmitting(true);
-    await submit();
-    router.push(`/results/${DEMO_SESSION_ID}`);
+    if (await submit()) return router.push(`/results/${DEMO_SESSION_ID}`);
+    setSubmitting(false);
+    setConfirmSubmit(false);
   };
 
   const show = (t: Tab) => cn(tab === t ? "flex" : "hidden", "lg:flex");
@@ -136,7 +137,7 @@ export function ArenaWorkspace() {
         <p>This replaces your edits in {starter.path} with the original starter code.</p>
       </ConfirmationDialog>
       <ConfirmationDialog open={confirmLeave} title="Leave the arena?" confirmLabel="Leave to dashboard" cancelLabel="Stay" onConfirm={() => router.push("/quest")} onCancel={() => setConfirmLeave(false)}>
-        <p>Your work is kept for this browser tab. Your timer keeps running unless you pause it first.</p>
+        <p>Your progress is saved to your account. The timer stops when you leave.</p>
       </ConfirmationDialog>
     </div>
   );

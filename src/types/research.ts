@@ -1,4 +1,5 @@
 export interface ResearchSummary {
+  timing?: { session_id: string; username: string; session_status: string; active_sessions: number; total_seconds: number; exit_reasons: string | null }[];
   totalParticipants: number;
   activeSessions: number;
   completedSessions: number;

@@ -67,6 +67,13 @@ export default function ResearcherPage() {
                 <ResearchStatCard label="Tested after AI reply" value={`${data.aiStats.verifiedAfterAi}%`} />
               </div></section>
           </div>
+          <section className="panel overflow-x-auto p-6">
+            <h2 className="mb-4 font-semibold">Time on task</h2>
+            <table className="w-full text-left text-sm">
+              <thead className="text-xs text-fg-faint"><tr><th>Participant</th><th>Status</th><th>Active sessions</th><th>Active minutes</th><th>Exit reasons</th></tr></thead>
+              <tbody>{data.timing?.map((t) => <tr key={t.session_id}><td className="py-1.5">{t.username}</td><td>{t.session_status}</td><td>{t.active_sessions}</td><td>{(t.total_seconds / 60).toFixed(1)}</td><td>{t.exit_reasons ?? "—"}</td></tr>)}</tbody>
+            </table>
+          </section>
           <section className="panel p-6">
             <h2 className="mb-1 font-semibold">Management and export</h2>
             <p className="mb-4 text-xs text-fg-muted">Placeholders. These require a backend, which this prototype does not have.</p>
