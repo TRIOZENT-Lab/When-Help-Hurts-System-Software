@@ -27,7 +27,7 @@ export function ConsentPanel({ onAccept, onDecline }: Props) {
           <span>Optionally show my <strong className="text-fg">pseudonymous display name</strong> and category scores on the public leaderboard. Declining has no effect on my participation.</span>
         </label>
       </fieldset>
-      <p className="text-xs text-fg-faint">Prototype notice: your choices are held in this browser tab only. Nothing is stored or sent anywhere as a consent record.</p>
+      <p className="text-xs text-fg-faint">Your consent and leaderboard choice are saved to your signed-in account.</p>
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <button type="button" className="btn-ghost" onClick={onDecline}>Decline and exit</button>
         <button type="button" className="btn-primary" disabled={!research} onClick={() => onAccept(research, publicLb)} aria-describedby={!research ? "consent-hint" : undefined}>
