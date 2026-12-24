@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Shuffle } from "lucide-react";
 import { ConsentPanel } from "@/components/shared/ConsentPanel";
 import { useQuest } from "@/hooks/use-quest";
@@ -18,8 +18,22 @@ const SECTIONS = [
 
 export function OnboardingContent() {
   const router = useRouter();
-  const { participant, setConsent, decline, shufflePseudonym } = useQuest();
+  const { hydrated, participant, setConsent, decline, shufflePseudonym } = useQuest();
   const [declined, setDeclined] = useState(false);
+
+  useEffect(() => {
+    if (hydrated && participant.consent.research) {
+      router.replace("/quest");
+    }
+  }, [hydrated, participant.consent.research, router]);
+
+  if (!hydrated) {
+    return <div className="panel mx-auto max-w-lg p-10 text-center">Loading account consent...</div>;
+  }
+
+  if (participant.consent.research) {
+    return <div className="panel mx-auto max-w-lg p-10 text-center">Consent already saved. Opening your quest...</div>;
+  }
 
   if (declined) {
     return (
@@ -56,9 +70,9 @@ export function OnboardingContent() {
 
       <div className="mt-8">
         <ConsentPanel
-          onAccept={(r, p) => {
-            setConsent(r, p);
-            router.push("/quest");
+          onAccept={async (r, p) => {
+            const saved = await setConsent(r, p);
+            if (saved) router.push("/quest");
           }}
           onDecline={() => {
             decline();

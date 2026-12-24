@@ -4,6 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { CURRENT_MISSION, sourceFile } from "@/data/demo-missions";
 import { DEMO_PARTICIPANT } from "@/data/demo-participant";
 import { aiChatService, codeExecutionService, eventRecorder, participantService, studySessionService } from "@/services";
+import { createClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 import type { InteractionEvent, InteractionEventType } from "@/types/interaction";
 import type { LanguageId } from "@/types/mission";
 import type { Participant } from "@/types/participant";
@@ -22,8 +24,8 @@ interface QuestContextValue {
   testsRunning: boolean;
   aiLive: boolean | null;
   error: string | null;
-  setConsent: (research: boolean, publicLeaderboard: boolean) => void;
-  decline: () => void;
+  setConsent: (research: boolean, publicLeaderboard: boolean) => Promise<boolean>;
+  decline: () => Promise<void>;
   shufflePseudonym: () => void;
   setPublicLeaderboard: (v: boolean) => void;
   startSession: () => Promise<void>;
@@ -53,27 +55,115 @@ export function QuestProvider({ children }: { children: ReactNode }) {
   const ref = useRef<Persisted>({ participant, session });
   ref.current = { participant, session };
 
-  // Frontend-only persistence (sessionStorage) so a page reload does not lose the demo run.
+  // Restore demo state and authenticate/register the participant per Supabase user id.
   useEffect(() => {
-    try {
-      const raw = sessionStorage.getItem(KEY);
-      if (raw) {
-        const p = JSON.parse(raw) as Persisted;
-        setParticipant(p.participant);
-        // Sessions saved before multi-language support have no language; start fresh.
-        setSession(p.session?.language ? p.session : null);
+    let active = true;
+
+    const restoreDemoState = () => {
+      try {
+        const raw = sessionStorage.getItem(KEY);
+        if (raw) {
+          const p = JSON.parse(raw) as Persisted;
+          setParticipant(p.participant);
+          setSession(p.session?.language ? p.session : null);
+        } else {
+          setParticipant(DEMO_PARTICIPANT);
+          setSession(null);
+        }
+      } catch {
+        setParticipant(DEMO_PARTICIPANT);
+        setSession(null);
       }
-    } catch {
-      /* ignore corrupt state */
+    };
+
+    const restoreUserState = async () => {
+      if (!isSupabaseConfigured) {
+        restoreDemoState();
+        if (active) setHydrated(true);
+        return;
+      }
+
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!active) return;
+
+      if (!user || user.is_anonymous) {
+        restoreDemoState();
+        if (active) setHydrated(true);
+        return;
+      }
+
+      const [{ data: profile }, { data: consentRecord }] = await Promise.all([
+        supabase
+          .from("participants")
+          .select("username, display_name, leaderboard_opt_in")
+          .eq("id", user.id)
+          .maybeSingle(),
+        supabase
+          .from("consent_records")
+          .select("consent_status")
+          .eq("participant_id", user.id)
+          .order("consented_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ]);
+
+      if (!active) return;
+
+      const researchGranted = consentRecord?.consent_status === "granted";
+      const publicLeaderboard = profile?.leaderboard_opt_in ?? false;
+
+      try {
+        const raw = sessionStorage.getItem(`${KEY}:${user.id}`);
+        if (raw) {
+          const saved = JSON.parse(raw) as Persisted;
+          setParticipant({
+            ...saved.participant,
+            id: user.id,
+            displayName: profile?.display_name ?? profile?.username ?? saved.participant.displayName,
+            consent: { research: researchGranted, publicLeaderboard, decided: researchGranted },
+          });
+          setSession(saved.session?.language ? saved.session : null);
+        } else {
+          setParticipant({
+            id: user.id,
+            displayName: profile?.display_name ?? profile?.username ?? DEMO_PARTICIPANT.displayName,
+            consent: { research: researchGranted, publicLeaderboard, decided: researchGranted },
+          });
+          setSession(null);
+        }
+      } catch {
+        setParticipant({
+          id: user.id,
+          displayName: profile?.display_name ?? profile?.username ?? DEMO_PARTICIPANT.displayName,
+          consent: { research: researchGranted, publicLeaderboard, decided: researchGranted },
+        });
+        setSession(null);
+      }
+      setHydrated(true);
+    };
+
+    restoreUserState();
+    aiChatService.getStatus().then((s) => { if (active) setAiLive(s.live); });
+
+    let unsubscribe: (() => void) | undefined;
+    if (isSupabaseConfigured) {
+      const supabase = createClient();
+      const { data: sub } = supabase.auth.onAuthStateChange(() => setTimeout(restoreUserState, 0));
+      unsubscribe = () => sub.subscription.unsubscribe();
     }
-    setHydrated(true);
-    aiChatService.getStatus().then((s) => setAiLive(s.live));
+
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
     try {
-      sessionStorage.setItem(KEY, JSON.stringify({ participant, session }));
+      const storageKey = participant.id === DEMO_PARTICIPANT.id ? KEY : `${KEY}:${participant.id}`;
+      sessionStorage.setItem(storageKey, JSON.stringify({ participant, session }));
     } catch {
       /* storage unavailable */
     }
@@ -104,11 +194,45 @@ export function QuestProvider({ children }: { children: ReactNode }) {
       testsRunning,
       aiLive,
       error,
-      setConsent: (research, publicLeaderboard) =>
-        setParticipant((p) => ({ ...p, consent: { research, publicLeaderboard, decided: true } })),
-      decline: () => setParticipant((p) => ({ ...p, consent: { research: false, publicLeaderboard: false, decided: true } })),
+      setConsent: async (research, publicLeaderboard) => {
+        if (!research) return false;
+        if (isSupabaseConfigured) {
+          const supabase = createClient();
+          const { data: { user } } = await supabase.auth.getUser();
+          if (!user || user.is_anonymous) return false;
+
+          const { error: consentError } = await supabase
+            .from("consent_records")
+            .insert({ participant_id: user.id, consent_version: "v1", consent_status: "granted" });
+          if (consentError) return false;
+
+          const { error: profileError } = await supabase
+            .from("participants")
+            .update({ leaderboard_opt_in: publicLeaderboard })
+            .eq("id", user.id);
+          if (profileError) return false;
+        }
+        setParticipant((p) => ({ ...p, consent: { research: true, publicLeaderboard, decided: true } }));
+        return true;
+      },
+      decline: async () => {
+        if (isSupabaseConfigured) {
+          const supabase = createClient();
+          await supabase.rpc("withdraw_consent");
+        }
+        setParticipant((p) => ({ ...p, consent: { research: false, publicLeaderboard: false, decided: true } }));
+      },
       shufflePseudonym: () => setParticipant((p) => ({ ...p, displayName: participantService.generatePseudonym() })),
-      setPublicLeaderboard: (v) => setParticipant((p) => ({ ...p, consent: { ...p.consent, publicLeaderboard: v } })),
+      setPublicLeaderboard: (v) => {
+        if (isSupabaseConfigured) {
+          const supabase = createClient();
+          void supabase
+            .from("participants")
+            .update({ leaderboard_opt_in: v })
+            .eq("id", ref.current.participant.id);
+        }
+        setParticipant((p) => ({ ...p, consent: { ...p.consent, publicLeaderboard: v } }));
+      },
       startSession: async () => {
         if (ref.current.session && ref.current.session.status !== "submitted") return;
         const s = await studySessionService.createSession(CURRENT_MISSION.id);
@@ -165,8 +289,15 @@ export function QuestProvider({ children }: { children: ReactNode }) {
         mutate((s) => logEvent({ ...s, submission: sub, status: "submitted" }, "submission_made"));
       },
       resetDemo: () => {
+        try {
+          if (participant.id !== DEMO_PARTICIPANT.id) {
+            sessionStorage.removeItem(`${KEY}:${participant.id}`);
+          }
+        } catch {
+          /* storage unavailable */
+        }
         setSession(null);
-        setParticipant((p) => ({ ...p, consent: { ...p.consent } }));
+        setParticipant(DEMO_PARTICIPANT);
       },
     }),
     [hydrated, participant, session, aiLoading, testsRunning, aiLive, error, logEvent, mutate],
